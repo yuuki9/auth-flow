@@ -1,6 +1,9 @@
 plugins {
 	java
-	id("org.springframework.boot") version "3.5.11-SNAPSHOT"
+	// [왜?] 3.5.11-SNAPSHOT → 3.5.11(정식 버전)으로 고정.
+	//        SNAPSHOT은 같은 커밋을 다시 빌드해도 다른 아티팩트가 받아질 수 있고,
+	//        스냅샷 저장소가 정리되면 빌드 자체가 불가능해진다(재현성 없음).
+	id("org.springframework.boot") version "3.5.11"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -16,7 +19,6 @@ java {
 
 repositories {
 	mavenCentral()
-	maven { url = uri("https://repo.spring.io/snapshot") }
 }
 
 dependencies {
@@ -38,4 +40,7 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	testLogging {
+		events("passed", "skipped", "failed")
+	}
 }

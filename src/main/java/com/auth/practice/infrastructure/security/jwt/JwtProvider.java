@@ -19,6 +19,16 @@ public class JwtProvider {
 
     private static final Logger log = LoggerFactory.getLogger(JwtProvider.class);
 
+    // [보안] 토큰 종류(type) claim.
+    //        Access Token과 Refresh Token은 같은 키로 서명되므로, 종류를 구분하지 않으면
+    //        서명 검증만 통과한 Refresh Token(7일)을 Access Token 대신 API에 쓸 수 있다.
+    //        → Refresh Token의 수명이 Access Token의 수명이 되어버리는 심각한 결함.
+    static final String CLAIM_TYPE = "type";
+    static final String TYPE_ACCESS = "access";
+    static final String TYPE_REFRESH = "refresh";
+
+    private static final int MIN_SECRET_BYTES = 32; // HMAC-SHA256 최소 키 길이
+
     private final SecretKey key;
     private final long accessTokenExpiryMs;
     private final long refreshTokenExpiryMs;
@@ -26,9 +36,32 @@ public class JwtProvider {
     public JwtProvider(JwtProperties properties) {
         // [보안] 키는 최소 256비트(32바이트) 이상이어야 HMAC-SHA256에 안전하다.
         //        짧은 키는 brute-force 공격에 취약.
-        this.key = Keys.hmacShaKeyFor(properties.getSecret().getBytes(StandardCharsets.UTF_8));
-        this.accessTokenExpiryMs = properties.getAccessTokenExpiryMs();
-        this.refreshTokenExpiryMs = properties.getRefreshTokenExpiryMs();
+        // [왜?] 여기서 직접 검증하는 이유: 설정이 비어 있으면 Spring이 "Weak key" 예외만 던져
+        //        어떤 설정이 잘못됐는지 알기 어렵다. 기동 시점에 원인을 명확히 알려준다.
+        this.key = Keys.hmacShaKeyFor(requireSecret(properties.getSecret()));
+        this.accessTokenExpiryMs = requirePositive(properties.getAccessTokenExpiryMs(), "jwt.access-token-expiry-ms");
+        this.refreshTokenExpiryMs = requirePositive(properties.getRefreshTokenExpiryMs(), "jwt.refresh-token-expiry-ms");
+    }
+
+    private static byte[] requireSecret(String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "jwt.secret이 비어 있습니다. JWT_SECRET 환경 변수에 32바이트(256비트) 이상의 값을 설정하세요.");
+        }
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "jwt.secret이 너무 짧습니다(" + bytes.length + "바이트). HMAC-SHA256에는 최소 "
+                            + MIN_SECRET_BYTES + "바이트가 필요합니다.");
+        }
+        return bytes;
+    }
+
+    private static long requirePositive(long value, String name) {
+        if (value <= 0) {
+            throw new IllegalStateException(name + " 값은 0보다 커야 합니다. 현재 값: " + value);
+        }
+        return value;
     }
 
     // [현업패턴] Access Token에 userId와 role을 claim으로 포함.
@@ -40,6 +73,7 @@ public class JwtProvider {
         return Jwts.builder()
                 .subject(userId.toString())
                 .claim("role", role)
+                .claim(CLAIM_TYPE, TYPE_ACCESS)
                 .issuedAt(now)
                 // [왜?] Access Token TTL 15분: 탈취 시 공격자가 사용할 수 있는 시간을 최소화.
                 //        너무 짧으면 Refresh 빈도가 늘어 UX 저하 → 15분이 현업 표준.
@@ -59,6 +93,7 @@ public class JwtProvider {
         return Jwts.builder()
                 .subject(userId.toString())
                 .id(UUID.randomUUID().toString())
+                .claim(CLAIM_TYPE, TYPE_REFRESH)
                 .issuedAt(now)
                 // [왜?] Refresh Token TTL 7일: 매일 로그인하지 않아도 되는 UX 제공.
                 //        길수록 탈취 시 위험 기간이 길어지므로 RTR(Rotation)로 보완.
@@ -86,6 +121,26 @@ public class JwtProvider {
             log.warn("유효하지 않은 JWT: {}", e.getMessage());
         }
         return false;
+    }
+
+    // [보안] 서명·만료 검증에 더해 "토큰 종류"까지 확인한다.
+    //        API 인증에는 access, 갱신에는 refresh만 통과시키기 위한 판별식.
+    public boolean isAccessToken(String token) {
+        return hasType(token, TYPE_ACCESS);
+    }
+
+    public boolean isRefreshToken(String token) {
+        return hasType(token, TYPE_REFRESH);
+    }
+
+    private boolean hasType(String token, String expectedType) {
+        try {
+            String type = Jwts.parser().verifyWith(key).build()
+                    .parseSignedClaims(token).getPayload().get(CLAIM_TYPE, String.class);
+            return expectedType.equals(type);
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
     public Long getUserId(String token) {

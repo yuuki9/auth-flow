@@ -33,19 +33,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         String token = extractFromHeader(request);
 
-        if (token != null && jwtProvider.validateToken(token)) {
+        // [보안] isAccessToken(): 서명·만료 검증 + type=access 확인.
+        //        서명만 검증하면 7일짜리 Refresh Token을 API 인증에 그대로 쓸 수 있다.
+        if (token != null && jwtProvider.isAccessToken(token)) {
             Long userId = jwtProvider.getUserId(token);
             String role = jwtProvider.getRole(token);
 
-            // [왜?] credentials 자리에 null을 넣는다.
-            //        JWT 기반 인증에서는 비밀번호가 필요 없음.
-            //        이미 서명 검증으로 신원이 확인됐으므로 credentials는 의미 없다.
-            SecurityContextHolder.getContext().setAuthentication(
-                    new UsernamePasswordAuthenticationToken(
-                            userId, null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                    )
-            );
+            if (role != null) {
+                // [왜?] credentials 자리에 null을 넣는다.
+                //        JWT 기반 인증에서는 비밀번호가 필요 없음.
+                //        이미 서명 검증으로 신원이 확인됐으므로 credentials는 의미 없다.
+                SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(
+                                userId, null,
+                                List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                        )
+                );
+            }
         }
 
         // [보안] 토큰이 없거나 유효하지 않으면 SecurityContext를 설정하지 않고 다음 필터로 넘긴다.

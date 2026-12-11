@@ -23,6 +23,12 @@ jwt:
   access-token-expiry-ms: 900000
   refresh-token-expiry-ms: 604800000
 
+app:
+  # [보안] 개발용 테스트 계정 시드 여부. 운영에서는 반드시 false(기본값).
+  seed-test-user: ${SEED_TEST_USER:false}
+
 logging:
   level:
-    org.springframework.security: DEBUG
+    # [현업패턴] DEBUG는 필터 체인·인증 내부 정보를 로그에 남기고 로그양을 늘린다.
+    #            기본은 INFO, 디버깅할 때만 local 프로필에서 올린다.
+    org.springframework.security: INFO

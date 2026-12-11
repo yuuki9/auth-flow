@@ -4,25 +4,28 @@ ID/PW 로그인과 소셜 로그인에서 JWT를 발급·검증·갱신하는 �
 
 ## 브랜치 구성
 
-| 브랜치 | 내용 |
-|---|---|
-| `main` | OAuth2 스켈레톤 — JWT·DB·Redis 없음 (출발점) |
-| `base/jwt-only` | ID/PW 로그인 → JWT + Refresh lifecycle (단일 세션) |
-| `base/oauth2-foundation` | 소셜 로그인 → JWT + 3가지 저장 패턴 비교 |
-| `feature/multi-session` | `base/jwt-only` 확장 → jti 기반 멀티 세션 |
+| 브랜치 | 내용 | 이 단계에서 배우는 것 |
+|---|---|---|
+| `main` | OAuth2 스켈레톤 — JWT·DB·Redis 없음 (출발점) | 스켈레톤에서 무엇을 직접 채워야 하는지 |
+| `step/1-jwt` | ID/PW 로그인 → JWT + Refresh lifecycle (단일 세션) | AT/RT 발급·검증과 RTR(갱신마다 RT 회전)의 최소 구현 |
+| `step/2-oauth2` | 소셜 로그인 → JWT + 3가지 저장 패턴 비교 | OAuth2는 로그인 진입점만 교체하고 이후 토큰 처리는 같다는 것 |
+| `step/3-multi-session` | `step/1-jwt` 확장 → jti 기반 멀티 세션 | 저장 키를 세션 단위로 쪼개면 무엇이 달라지는지 |
 
-**추천 순서:** `base/jwt-only` → `base/oauth2-foundation`  
-단일 세션의 한계를 이해했다면 `feature/multi-session`에서 jti 도입 diff를 확인합니다.
+옛 브랜치 이름은 각 단계 스냅샷을 고정한 태그로 보존되어 있습니다: `step-1-jwt`(← `base/jwt-only`), `step-2-oauth2`(← `base/oauth2-foundation`), `step-3-multi-session`(← `feature/multi-session`). `git checkout step-1-jwt`처럼 태그로도 같은 코드를 볼 수 있습니다.
+`feature/hardening`은 `step/3-multi-session` 위의 보안 하드닝 브랜치이며 PR #1의 head입니다.
+
+**추천 순서:** `step/1-jwt` → `step/2-oauth2` → `step/3-multi-session`  
+단일 세션의 한계를 이해했다면 `step/3-multi-session`에서 jti 도입 diff를 확인합니다.
 
 ---
 
 ## 브랜치별 로그인 흐름
 
-### base/jwt-only — ID/PW → JWT
+### step/1-jwt — ID/PW → JWT
 
 ![JWT-only 인증 흐름](docs/diagrams/jwt-only-flow.png)
 
-### base/oauth2-foundation — 소셜 로그인 → JWT
+### step/2-oauth2 — 소셜 로그인 → JWT
 
 ![OAuth2 로그인 흐름](docs/diagrams/oauth2-login-flow.png)
 
@@ -49,7 +52,7 @@ ID/PW 로그인과 소셜 로그인에서 JWT를 발급·검증·갱신하는 �
 | `memory` | **SPA** + API 서버 분리, Silent Refresh로 UX 유지하고 싶을 때 | ⭐⭐⭐ — RT는 HttpOnly, AT만 JS 노출 | AT는 XSS에 취약하지만 **탭/세션 단위**로만 유지 |
 | `localstorage` | **학습·데모** — cookie/memory와 XSS 차이를 비교할 때 | ⚠️ — AT·RT 모두 JS로 탈취 가능 | **운영 환경 사용 금지** |
 
-### feature/multi-session — jti 기반 멀티 세션
+### step/3-multi-session — jti 기반 멀티 세션
 
 ![멀티세션 인증 흐름](docs/diagrams/multi-session-flow.png)
 
@@ -67,5 +70,5 @@ ID/PW 로그인과 소셜 로그인에서 JWT를 발급·검증·갱신하는 �
 ## 다음 단계
 
 ```bash
-git checkout base/jwt-only
+git checkout step/1-jwt
 ```

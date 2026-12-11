@@ -12,7 +12,7 @@ ID/PW 로그인과 소셜 로그인에서 JWT를 발급·검증·갱신하는 �
 | `step/3-multi-session` | `step/1-jwt` 확장 → jti 기반 멀티 세션 | 저장 키를 세션 단위로 쪼개면 무엇이 달라지는지 |
 
 옛 브랜치 이름은 각 단계 스냅샷을 고정한 태그로 보존되어 있습니다: `step-1-jwt`(← `base/jwt-only`), `step-2-oauth2`(← `base/oauth2-foundation`), `step-3-multi-session`(← `feature/multi-session`). `git checkout step-1-jwt`처럼 태그로도 같은 코드를 볼 수 있습니다.
-`feature/hardening`은 `step/3-multi-session` 위의 보안 하드닝 브랜치이며 PR #1의 head입니다.
+`feature/hardening`은 PR #1로 2026-12-12에 `step/3-multi-session`에 머지되어, 토큰 종류 구분·Refresh 회전 원자화·재사용 감지 수정이 이 단계에 포함되어 있습니다.
 
 **추천 순서:** `step/1-jwt` → `step/2-oauth2` → `step/3-multi-session`  
 단일 세션의 한계를 이해했다면 `step/3-multi-session`에서 jti 도입 diff를 확인합니다.
